@@ -30,6 +30,18 @@ same body as the DocuSeal cloud API so the Petso backend can use either one:
 - It reuses the open-source edition's own upload code (`Templates::CreateAttachments`), the same path as uploading a
   PDF in the admin screen.
 
+### Framing the signing form
+
+Rails forbids other sites from framing DocuSeal pages (`X-Frame-Options: SAMEORIGIN`). When `PETSO_FRAME_ANCESTORS`
+lists origins (e.g. `https://adoptant.petso.fr`), the signing pages only (`/s/...`, `/d/...`, `/success`) are served
+with a `frame-ancestors` directive limited to them instead. Every other page, including the admin screens, keeps the
+default protection. Values that are not plain origins are ignored.
+
+Files: `lib/petso/frame_ancestors_middleware.rb`, `config/initializers/petso.rb`,
+`spec/requests/petso_frame_ancestors_spec.rb`.
+
+### Template API files
+
 Files: `config/routes/petso.rb` (plus one `draw(:petso)` line in `config/routes.rb`),
 `app/controllers/api/petso_templates_pdf_controller.rb`, `lib/petso/create_template_from_pdf.rb`,
 `spec/requests/petso_templates_pdf_spec.rb`.
