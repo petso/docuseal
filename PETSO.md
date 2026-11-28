@@ -40,6 +40,15 @@ default protection. Values that are not plain origins are ignored.
 Files: `lib/petso/frame_ancestors_middleware.rb`, `config/initializers/petso.rb`,
 `spec/requests/petso_frame_ancestors_spec.rb`.
 
+### Instance stylesheet for the signing form
+
+When `PETSO_SIGNING_FORM_CSS` is the path of a CSS file, its content is inlined at the end of the `<head>` of the
+signing pages only, so the form matches the app that frames it. The stylesheet must keep the DocuSeal attribution
+visible (it can restyle it, not hide it). Petso's stylesheet lives in the private `petso-infra` repository.
+
+Files: `lib/petso/signing_form_style_middleware.rb`, `config/initializers/petso.rb`,
+`spec/requests/petso_signing_form_style_spec.rb`.
+
 ### Template API files
 
 Files: `config/routes/petso.rb` (plus one `draw(:petso)` line in `config/routes.rb`),
