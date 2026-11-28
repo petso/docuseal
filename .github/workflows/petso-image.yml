@@ -72,7 +72,7 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@postgres:5432/docuseal_test
         run: |
           bundle exec rake db:create db:migrate
-          bundle exec rspec spec/requests/petso_templates_pdf_spec.rb spec/requests/templates_spec.rb spec/requests/submissions_spec.rb spec/requests/submitters_spec.rb
+          bundle exec rspec spec/requests/petso_templates_pdf_spec.rb spec/requests/petso_frame_ancestors_spec.rb spec/requests/forms_spec.rb spec/requests/templates_spec.rb spec/requests/submissions_spec.rb spec/requests/submitters_spec.rb
 
   build:
     name: Build and publish
