@@ -1,0 +1,44 @@
+# Petso modifications
+
+This repository is a modified version of [DocuSeal](https://github.com/docusealco/docuseal), distributed under the
+same AGPLv3 license with Section 7(b) Additional Terms. It runs Petso's self-hosted signing service. The original
+DocuSeal attribution is kept in every interactive user interface, as the additional terms require.
+
+The `petso` branch is always an upstream release tag plus the commits below. Nothing else is changed.
+
+## What is added
+
+`POST /api/templates/pdf` creates a template from PDF documents with fields placed by coordinates. It accepts the
+same body as the DocuSeal cloud API so the Petso backend can use either one:
+
+```json
+{
+  "name": "Certificat",
+  "external_id": "{\"source\":\"petso\",...}",
+  "documents": [{
+    "name": "certificate.pdf",
+    "file": "https://petso-adoption-attempts-documents.s3.amazonaws.com/... or base64",
+    "fields": [{ "name": "Mention", "type": "text", "areas": [{ "page": 1, "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.3 }] }]
+  }]
+}
+```
+
+- Pages are 1-based like the cloud API. Coordinates are fractions of the page (0 to 1).
+- A template is always created. Unlike the cloud API, an existing `external_id` is not updated in place.
+- The server only downloads `file` URLs over https from hosts listed in `PETSO_TEMPLATE_PDF_ALLOWED_HOSTS`
+  (comma-separated). Without it, only base64 files are accepted.
+- It reuses the open-source edition's own upload code (`Templates::CreateAttachments`), the same path as uploading a
+  PDF in the admin screen.
+
+Files: `config/routes/petso.rb` (plus one `draw(:petso)` line in `config/routes.rb`),
+`app/controllers/api/petso_templates_pdf_controller.rb`, `lib/petso/create_template_from_pdf.rb`,
+`spec/requests/petso_templates_pdf_spec.rb`.
+
+## How it stays up to date
+
+- `.github/workflows/petso-sync.yml` checks every week for a new upstream release, re-applies the Petso commits on
+  top of it, runs the tests and updates the `petso` branch. If the commits no longer apply or a test fails, the run
+  fails and the branch stays on the previous release.
+- `.github/workflows/petso-image.yml` builds the Docker image on every update of the `petso` branch and publishes it
+  as `ghcr.io/petso/docuseal:<upstream version>-petso`.
+- Deployment stays a manual, reviewed step in the private `petso-infra` repository.
