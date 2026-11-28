@@ -1,0 +1,111 @@
+# Petso: re-applies the Petso commits on top of each new upstream DocuSeal release.
+# If they don't apply cleanly or a test fails, the run fails (GitHub emails the repo admins)
+# and the petso branch stays on the previous release.
+name: Petso sync with upstream
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.rebase.outputs.updated }}
+      latest: ${{ steps.rebase.outputs.latest }}
+      ruby: ${{ steps.rebase.outputs.ruby }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: petso
+          fetch-depth: 0
+      - name: Rebase the Petso commits onto the latest upstream release
+        id: rebase
+        run: |
+          git config user.name "petso-bot"
+          git config user.email "petso-bot@users.noreply.github.com"
+          git fetch --tags https://github.com/docusealco/docuseal.git
+          base=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' HEAD)
+          latest=$(git tag -l '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "petso is on $base, latest upstream release is $latest"
+          if [ "$base" = "$latest" ]; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git rebase --onto "$latest" "$base" petso
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "ruby=$(sed -n "s/^ruby '\\(.*\\)'/\\1/p" Gemfile)" >> "$GITHUB_OUTPUT"
+          git push origin "petso:petso-candidate-$latest" --force
+      - name: Explain a failed rebase
+        if: failure()
+        run: echo "::error::The Petso commits no longer apply on the latest upstream release. Rebase the petso branch by hand (see PETSO.md)."
+
+  test:
+    needs: rebase
+    if: needs.rebase.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: ruby:${{ needs.rebase.outputs.ruby }}-alpine
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: docuseal_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d docuseal_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Install packages
+        run: apk add --no-cache build-base git libpq-dev yaml-dev nodejs yarn tar zstd gzip wget unzip vips leptonica chromium
+      - uses: actions/checkout@v4
+        with:
+          ref: petso-candidate-${{ needs.rebase.outputs.latest }}
+      - name: Install dependencies
+        env:
+          RAILS_ENV: test
+        run: |
+          gem install bundler
+          bundle config path vendor/bundle
+          bundle install --jobs 4 --retry 4
+          yarn install
+          wget -O pdfium-linux.zip "https://github.com/docusealco/pdfium-binaries/releases/latest/download/pdfium-musl-$(uname -m).zip"
+          unzip -q pdfium-linux.zip -d /tmp/pdfium-linux
+          cp /tmp/pdfium-linux/lib/libpdfium.so /usr/lib/libpdfium.so
+      - name: Run the Petso specs and the upstream API specs they touch
+        env:
+          RAILS_ENV: test
+          NODE_ENV: test
+          DATABASE_URL: postgres://postgres:postgres@postgres:5432/docuseal_test
+        run: |
+          bundle exec rake db:create db:migrate
+          bundle exec rspec spec/requests/petso_templates_pdf_spec.rb spec/requests/templates_spec.rb spec/requests/submissions_spec.rb spec/requests/submitters_spec.rb
+
+  promote:
+    needs: [rebase, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move petso to the tested candidate
+        run: |
+          candidate="petso-candidate-${{ needs.rebase.outputs.latest }}"
+          git fetch origin "$candidate" petso
+          git push origin "origin/$candidate:refs/heads/petso" --force
+          git push origin --delete "$candidate"
+      - name: Build the new image
+        # Pushes made with GITHUB_TOKEN don't trigger other workflows, so start the build explicitly.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run petso-image.yml --ref petso --repo "${{ github.repository }}"
