@@ -13,3 +13,11 @@ Rails.application.config.middleware.insert_before ActionDispatch::ContentSecurit
 
 # Inlines the instance stylesheet (PETSO_SIGNING_FORM_CSS) into the signing pages.
 Rails.application.config.middleware.insert_before Petso::FrameAncestorsMiddleware, Petso::SigningFormStyleMiddleware
+
+# Templates created by POST /api/templates/pdf render their first page image only (see Petso::LazyPagePreviews).
+Rails.application.config.to_prepare do
+  process_document = Templates::ProcessDocument.singleton_class
+  unless process_document.include?(Petso::LazyPagePreviews::ProcessDocumentLimit)
+    process_document.prepend(Petso::LazyPagePreviews::ProcessDocumentLimit)
+  end
+end

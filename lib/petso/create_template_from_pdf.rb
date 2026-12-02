@@ -27,7 +27,8 @@ module Petso
 
       ApplicationRecord.transaction do
         template.save!
-        attach_documents(template, files, documents_params)
+        # Only the first page image is rendered now, the signing form renders the others on demand.
+        Petso::LazyPagePreviews.with_max_pages(0) { attach_documents(template, files, documents_params) }
       end
 
       WebhookUrls.enqueue_events(template, 'template.created')

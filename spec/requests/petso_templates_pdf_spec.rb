@@ -64,6 +64,28 @@ describe 'Petso templates from PDF API' do
     expect(response.parsed_body.first).to include('email' => 'adopter@example.com', 'slug' => be_present)
   end
 
+  it 'renders only the first page image up front and the other pages on demand' do
+    three_pages = HexaPDF::Document.new.tap { |doc| 3.times { doc.pages.add } }
+    data = StringIO.new.tap { |io| three_pages.write(io) }.string
+
+    create_template(documents: [{ file: Base64.strict_encode64(data),
+                                  fields: [{ type: 'signature',
+                                             areas: [{ page: 3, x: 0.1, y: 0.1, w: 0.2, h: 0.1 }] }] }])
+
+    expect(response).to have_http_status(:ok)
+
+    attachment = Template.find(response.parsed_body['id']).documents.first
+
+    expect(attachment.metadata.dig('pdf', 'number_of_pages')).to eq(3)
+    expect(attachment.preview_images.map { |image| image.blob.filename.to_s }).to eq(['0.png'])
+    expect(Thread.current[Petso::LazyPagePreviews::THREAD_KEY]).to be_nil
+
+    get "/preview/#{attachment.signed_key}/2.jpg"
+
+    expect(response).to have_http_status(:redirect)
+    expect(attachment.reload.preview_images.count).to eq(2)
+  end
+
   it 'downloads a PDF from an allowed host' do
     url = "https://#{allowed_host}/B-1-certificate.pdf"
     stub_request(:get, url).to_return(status: 200, body: pdf_data, headers: { 'Content-Type' => 'application/pdf' })
