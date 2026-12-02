@@ -86,6 +86,30 @@ describe 'Petso templates from PDF API' do
     expect(attachment.reload.preview_images.count).to eq(2)
   end
 
+  it 'queues the rendering of the other pages in the background' do
+    three_pages = HexaPDF::Document.new.tap { |doc| 3.times { doc.pages.add } }
+    data = StringIO.new.tap { |io| three_pages.write(io) }.string
+
+    create_template(documents: [{ file: Base64.strict_encode64(data),
+                                  fields: [{ type: 'signature',
+                                             areas: [{ page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.1 }] }] }])
+
+    attachment = Template.find(response.parsed_body['id']).documents.first
+
+    expect(Petso::RenderPagePreviewsJob.jobs.pluck('args')).to eq([[attachment.id]])
+
+    Petso::RenderPagePreviewsJob.drain
+
+    expect(attachment.reload.preview_images.map { |image| image.blob.filename.to_s }).to contain_exactly(
+      '0.png', '1.jpg', '2.jpg'
+    )
+
+    # A page rendered on demand meanwhile is not rendered twice.
+    Petso::RenderPagePreviewsJob.new.perform(attachment.id)
+
+    expect(attachment.reload.preview_images.count).to eq(3)
+  end
+
   it 'downloads a PDF from an allowed host' do
     url = "https://#{allowed_host}/B-1-certificate.pdf"
     stub_request(:get, url).to_return(status: 200, body: pdf_data, headers: { 'Content-Type' => 'application/pdf' })

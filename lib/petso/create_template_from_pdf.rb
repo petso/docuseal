@@ -27,9 +27,12 @@ module Petso
 
       ApplicationRecord.transaction do
         template.save!
-        # Only the first page image is rendered now, the signing form renders the others on demand.
+        # Only the first page image is rendered now; RenderPagePreviewsJob renders the others in the background, and
+        # the signing form renders on demand any page still missing when it opens.
         Petso::LazyPagePreviews.with_max_pages(0) { attach_documents(template, files, documents_params) }
       end
+
+      template.documents.each { |attachment| Petso::RenderPagePreviewsJob.perform_async(attachment.id) }
 
       WebhookUrls.enqueue_events(template, 'template.created')
       SearchEntries.enqueue_reindex(template)
