@@ -45,6 +45,7 @@ safeRegisterElement('submission-form', class extends HTMLElement {
       dryRun: this.dataset.dryRun === 'true',
       viewToken: this.dataset.viewToken,
       expand: ['true', 'false'].includes(this.dataset.expand) ? this.dataset.expand === 'true' : null,
+      minimizeOnDesktop: this.dataset.minimizeOnDesktop === 'true',
       withSignatureId: this.dataset.withSignatureId === 'true',
       requireSigningReason: this.dataset.requireSigningReason === 'true',
       withConfetti: this.dataset.withConfetti === 'true',
