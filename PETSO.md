@@ -61,6 +61,16 @@ Files: `lib/petso/signing_form_minimize_middleware.rb`, `config/initializers/pet
 `app/javascript/form.js`, one prop and one condition in `app/javascript/submission_form/form.vue`,
 `spec/requests/petso_signing_form_minimize_spec.rb`.
 
+### Attribution line on the signing page
+
+Under the document, the signing page reads "Signature électronique gérée par DocuSeal" ("Electronic signature managed
+by DocuSeal" in other languages) instead of "Powered by DocuSeal - open source documents software". It still names
+DocuSeal and links to it, and the DocuSeal logo above the document is unchanged. Only the signing page uses it; the
+other pages keep DocuSeal's own line.
+
+Files: `app/views/petso/_signing_attribution.html.erb`, `config/locales/petso.yml`, one `render` line in
+`app/views/submit_form/show.html.erb`, `spec/requests/petso_signing_attribution_spec.rb`.
+
 ### Template API files
 
 Files: `config/routes/petso.rb` (plus one `draw(:petso)` line in `config/routes.rb`),

@@ -1,0 +1,6 @@
+<%# Petso: the attribution line under the document on the signing page (see PETSO.md). It still names DocuSeal and
+    links to it, and the DocuSeal logo above the document is unchanged. %>
+<div class="text-center px-2">
+  <%= t('petso_electronic_signature_managed_by') %>
+  <a href="<%= Docuseal::PRODUCT_URL %><%= local_assigns[:link_path] %>" class="underline"><%= Docuseal.product_name %></a>
+</div>

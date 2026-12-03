@@ -1,0 +1,5 @@
+# Petso additions (see PETSO.md). Other languages fall back to English.
+en:
+  petso_electronic_signature_managed_by: Electronic signature managed by
+fr:
+  petso_electronic_signature_managed_by: Signature électronique gérée par
