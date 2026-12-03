@@ -891,6 +891,11 @@ export default {
       required: false,
       default: false
     },
+    minimizeOnDesktop: {
+      type: Boolean,
+      required: false,
+      default: false
+    },
     validate: {
       type: Boolean,
       required: false,
@@ -1431,6 +1436,11 @@ export default {
     }
 
     if (document.body?.clientWidth >= 768 && this.expand !== true && ['signature', 'initials', 'file', 'image'].includes(this.currentField?.type)) {
+      this.minimizeForm()
+    }
+
+    // Petso: on a computer (mouse or trackpad), the sheet starts folded so the document can be read first.
+    if (this.minimizeOnDesktop && this.expand !== true && window.matchMedia?.('(pointer: fine)').matches) {
       this.minimizeForm()
     }
 
